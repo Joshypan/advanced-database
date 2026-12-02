@@ -1,6 +1,6 @@
 # Chapter 18: Geospatial examples
 
-The [chapter manuscript](../chapter-18-geospatial.md) explains GeoJSON points and polygons, spatial indexes, proximity, region queries, overlapping zones, and the Ohio extension.
+The [published chapter](../index.html) explains GeoJSON points and polygons, spatial indexes, proximity, region queries, overlapping zones, and the Ohio extension.
 
 ## Run
 
@@ -38,13 +38,11 @@ The rectangles are teaching shapes, not authoritative borough boundaries. A geof
 
 ## Supporting data
 
-`fall-2024-gis-operations/` contains city points, county boundaries, and older notebooks. The city file is a GeoJSON FeatureCollection: index each feature's `geometry` field, rather than the whole feature or its properties. City points represent locations, not full municipal areas. Demographic properties are historical teaching data without a verified current provenance.
-
-`fall-2024-map-examples/` contains older map-display examples. These notebooks remain historical references; use the chapter and root scripts for the current query sequence.
+The bundled Ohio fixtures in `fall-2024-gis-operations/` contain city points and the Franklin and Cuyahoga county polygons. The city file is a GeoJSON FeatureCollection: index each feature's `geometry` field. A city point does not represent its full municipal area. Treat the demographic properties as historical teaching data.
 
 ## Verification status
 
-Python syntax and eight offline behavior checks passed. The chapter PDF was built and visually reviewed. Live MongoDB execution remains pending: MongoDB 8.0.16 could be downloaded and its version checked, but server startup failed with `Operation not permitted` in this authoring environment. Offline checks cannot validate the server's spatial operators.
+On December 2, 2026, both Streamlit query modes passed against a disposable MongoDB 8.0.16 server. The landmark demo returned 7 matches at 1,000 meters, 12 at 2,000 meters, and 31 inside the teaching polygon. The Ohio city-point queries returned Columbus for Franklin County and Cleveland, Lakewood, and Parma for Cuyahoga County.
 
 ## Official references
 

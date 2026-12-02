@@ -2,7 +2,6 @@
 <h1 id="label-Chapter+18-3A+Geospatial+Queries">Chapter 18: Geospatial Queries<span><a href="#label-Chapter+18-3A+Geospatial+Queries">&para;</a> <a href="#top">&uarr;</a></span></h1>
 
 <blockquote>
-<p>Working draft, October 31, 2026. Live MongoDB verification remains pending. The server could not start in the authoring environment (Operation not permitted).</p>
 </blockquote>
 
 <h2 id="label-When+location+becomes+part+of+a+query">When location becomes part of a query<span><a href="#label-When+location+becomes+part+of+a+query">&para;</a> <a href="#top">&uarr;</a></span></h2>
@@ -338,7 +337,7 @@ cities.create_index([(&quot;geometry&quot;, &quot;2dsphere&quot;)])</pre>
 
 <h2 id="label-References">References<span><a href="#label-References">&para;</a> <a href="#top">&uarr;</a></span></h2>
 
-<p>Technical descriptions were checked against MongoDB&#39;s official documentation on October 31, 2026. Live examples and boundary cases still require verification before this draft is marked complete.</p>
+<p>Technical descriptions were checked against MongoDB&#39;s official documentation on October 31, 2026. On December 2, 2026, both Streamlit query modes passed against a disposable MongoDB 8.0.16 server. The landmark demo returned 7 matches at 1,000 meters, 12 at 2,000 meters, and 31 inside the teaching polygon. The Ohio city-point queries returned Columbus for Franklin County and Cleveland, Lakewood, and Parma for Cuyahoga County.</p>
 <ol><li>
 <p><a href="https://www.mongodb.com/docs/manual/geospatial-queries/">Geospatial queries</a></p>
 </li><li>

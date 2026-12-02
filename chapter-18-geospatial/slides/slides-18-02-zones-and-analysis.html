@@ -1,0 +1,239 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>slides-18-02-zones-and-analysis</title><link rel="stylesheet" href="slide-assets/reveal.css"><link rel="stylesheet" href="slide-assets/slides.css"></head><body><div class="reveal"><div class="slides"><section><h1 id="regions-and-spatial-analysis">Regions and Spatial Analysis</h1>
+<p>Lecture 2: Overlapping zones and Ohio cities</p>
+<hr>
+<p>Gregory S. DeLozier, PhD</p>
+</section><section><h2 id="the-direction-of-the-question">The Direction of the
+Question</h2>
+<table>
+<thead>
+<tr>
+<th>Stored geometry</th>
+<th>Supplied geometry</th>
+<th>Question</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Place points</td>
+<td>A region</td>
+<td>Which places lie inside?</td>
+</tr>
+<tr>
+<td>Zone polygons</td>
+<td>A point</td>
+<td>Which zones match?</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The geometry field belongs to the collection being
+queried.</strong></p>
+</section><section><h2 id="zones-store-polygons">Zones Store Polygons</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>zones.create_index([(<span class="st">&quot;area&quot;</span>, <span class="st">&quot;2dsphere&quot;</span>)])</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>point <span class="op">=</span> {<span class="st">&quot;type&quot;</span>: <span class="st">&quot;Point&quot;</span>,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>         <span class="st">&quot;coordinates&quot;</span>: [<span class="op">-</span><span class="fl">73.97</span>, <span class="fl">40.85</span>]}</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>query <span class="op">=</span> {<span class="st">&quot;area&quot;</span>: {<span class="st">&quot;$geoIntersects&quot;</span>: {</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;$geometry&quot;</span>: point</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>}}}</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> zone <span class="kw">in</span> zones.find(query).sort(<span class="st">&quot;zone&quot;</span>, <span class="dv">1</span>):</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(zone[<span class="st">&quot;zone&quot;</span>])</span></code></pre></div>
+</section><section><h2 id="overlapping-teaching-zones">Overlapping Teaching Zones</h2>
+<p><img src="slide-assets/overlapping-zones.svg"
+alt="Manhattan and Uptown rectangles share an interior point" /></p>
+<p><strong>The point is inside both rectangles.</strong></p>
+</section><section><h2 id="one-match-does-not-establish-uniqueness">One Match Does Not
+Establish Uniqueness</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>one <span class="op">=</span> zones.find_one(query)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>all_matches <span class="op">=</span> <span class="bu">list</span>(zones.find(query).sort(<span class="st">&quot;zone&quot;</span>, <span class="dv">1</span>))</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Retrieval</th>
+<th>What it establishes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>find_one</code></td>
+<td>One matching document, if any</td>
+</tr>
+<tr>
+<td><code>find</code></td>
+<td>Every matching document when fully consumed</td>
+</tr>
+</tbody>
+</table>
+</section><section><h2 id="the-application-chooses-a-policy">The Application Chooses a
+Policy</h2>
+<table>
+<thead>
+<tr>
+<th>Policy</th>
+<th>Application responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Keep all memberships</td>
+<td>Return a collection</td>
+</tr>
+<tr>
+<td>Choose a preferred zone</td>
+<td>Define and apply priority</td>
+</tr>
+<tr>
+<td>Require one zone</td>
+<td>Detect gaps and overlap</td>
+</tr>
+</tbody>
+</table>
+<p><strong>A database retrieval shortcut cannot supply this
+rule.</strong></p>
+</section><section><h2 id="the-existing-helper-keeps-all-matches">The Existing Helper Keeps
+All Matches</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> geofence <span class="im">import</span> in_zones</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> in_zones(<span class="fl">40.85</span>, <span class="op">-</span><span class="fl">73.97</span>)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(names)</span></code></pre></div>
+<p><strong>Helper arguments: latitude, longitude.</strong></p>
+<p><strong>Stored GeoJSON: longitude, latitude.</strong></p>
+</section><section><h2 id="current-membership-and-movement">Current Membership and
+Movement</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>previous <span class="op">=</span> {<span class="st">&quot;Manhattan&quot;</span>}</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>current <span class="op">=</span> {<span class="st">&quot;Manhattan&quot;</span>, <span class="st">&quot;Uptown&quot;</span>}</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>entered <span class="op">=</span> current <span class="op">-</span> previous</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>exited <span class="op">=</span> previous <span class="op">-</span> current</span></code></pre></div>
+<p><strong>Entry and exit require an earlier observation.</strong></p>
+</section><section><h2 id="places-and-zones-form-a-spatial-join">Places and Zones Form a
+Spatial Join</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> geofence <span class="im">import</span> matching_zones</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> place <span class="kw">in</span> places.find():</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    longitude, latitude <span class="op">=</span> place[<span class="st">&quot;location&quot;</span>][<span class="st">&quot;coordinates&quot;</span>]</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    matches <span class="op">=</span> matching_zones(zones, longitude, latitude)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> zone <span class="kw">in</span> matches:</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(place[<span class="st">&quot;name&quot;</span>], zone[<span class="st">&quot;zone&quot;</span>])</span></code></pre></div>
+<p><strong>Geometry determines the relationship.</strong></p>
+</section><section><h2 id="grouping-preserves-the-no-match-case">Grouping Preserves the
+No-Match Case</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="kw">not</span> matches:</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    unassigned.append(place[<span class="st">&quot;name&quot;</span>])</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> zone <span class="kw">in</span> matches:</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    members[zone[<span class="st">&quot;zone&quot;</span>]].append(place[<span class="st">&quot;name&quot;</span>])</span></code></pre></div>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> zone_analysis.py</span></code></pre></div>
+</section><section><h2 id="places-and-memberships-have-different-counts">Places and
+Memberships Have Different Counts</h2>
+<table>
+<thead>
+<tr>
+<th>Place</th>
+<th>Matching zones</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Manhattan, Uptown</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Manhattan, Downtown</td>
+</tr>
+<tr>
+<td>C</td>
+<td>None</td>
+</tr>
+</tbody>
+</table>
+<p><strong>3 places, 4 memberships, 1 unassigned place.</strong></p>
+</section><section><h2 id="request-count-still-matters">Request Count Still Matters</h2>
+<p>For N places, this implementation sends N zone queries.</p>
+<p>The spatial index can reduce work inside each query.</p>
+<p><strong>It does not eliminate the round trips.</strong></p>
+</section><section><h2 id="ohio-uses-geojson-features">Ohio Uses GeoJSON Features</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;type&quot;</span><span class="fu">:</span> <span class="st">&quot;Feature&quot;</span><span class="fu">,</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;geometry&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;type&quot;</span><span class="fu">:</span> <span class="st">&quot;Point&quot;</span><span class="fu">,</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;coordinates&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="fl">-81.69</span><span class="ot">,</span> <span class="fl">41.50</span><span class="ot">]</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;properties&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;City&quot;</span><span class="fu">:</span> <span class="st">&quot;Example city&quot;</span><span class="fu">}</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+</section><section><h2 id="loading-city-features">Loading City Features</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> json</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>source <span class="op">=</span> Path(<span class="st">&quot;fall-2024-gis-operations&quot;</span>)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>city_data <span class="op">=</span> json.loads(</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    (source <span class="op">/</span> <span class="st">&quot;ohio-100-largest-cities.geojson&quot;</span>).read_text())</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>cities <span class="op">=</span> db.chapter16_cities</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>cities.drop()</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>cities.insert_many(city_data[<span class="st">&quot;features&quot;</span>])</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>cities.create_index([(<span class="st">&quot;geometry&quot;</span>, <span class="st">&quot;2dsphere&quot;</span>)])</span></code></pre></div>
+</section><section><h2 id="county-files-need-inspection">County Files Need Inspection</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>county_data <span class="op">=</span> json.loads(</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    (source <span class="op">/</span> <span class="st">&quot;Cuyahoga_County_Boundary.geojson&quot;</span>).read_text())</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> county_data[<span class="st">&quot;type&quot;</span>] <span class="op">==</span> <span class="st">&quot;FeatureCollection&quot;</span>:</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    features <span class="op">=</span> county_data[<span class="st">&quot;features&quot;</span>]</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="cf">elif</span> county_data[<span class="st">&quot;type&quot;</span>] <span class="op">==</span> <span class="st">&quot;Feature&quot;</span>:</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    features <span class="op">=</span> [county_data]</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;Expected county features&quot;</span>)</span></code></pre></div>
+</section><section><h2 id="cities-within-one-county-geometry">Cities Within One County
+Geometry</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>county_geometry <span class="op">=</span> features[<span class="dv">0</span>][<span class="st">&quot;geometry&quot;</span>]</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>query <span class="op">=</span> {<span class="st">&quot;geometry&quot;</span>: {<span class="st">&quot;$geoWithin&quot;</span>: {</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;$geometry&quot;</span>: county_geometry</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>}}}</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> city <span class="kw">in</span> cities.find(query).sort(<span class="st">&quot;properties.City&quot;</span>, <span class="dv">1</span>):</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(city[<span class="st">&quot;properties&quot;</span>][<span class="st">&quot;City&quot;</span>])</span></code></pre></div>
+<p><strong>First verify that the selected feature is the intended
+county.</strong></p>
+</section><section><h2 id="the-representation-limits-the-claim">The Representation Limits
+the Claim</h2>
+<table>
+<thead>
+<tr>
+<th>Stored input</th>
+<th>Supported claim</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>City representative point</td>
+<td>This point lies inside the county</td>
+</tr>
+<tr>
+<td>Complete municipal geometry</td>
+<td>A question about the city’s full area</td>
+</tr>
+<tr>
+<td>Historical demographic value</td>
+<td>A claim tied to its source and date</td>
+</tr>
+</tbody>
+</table>
+</section><section><h2 id="exercise-a-coverage-report">Exercise: A Coverage Report</h2>
+<p>Report distinct places, total memberships, and unmatched places.</p>
+<p>Verify one overlapping point and one outside point.</p>
+<p>Then classify the supplied city points with a county geometry.</p>
+</section><section><h2 id="discussion">Discussion</h2>
+<p>When should overlap be valid?</p>
+<p>What information does entry detection retain?</p>
+<p>What would make a county report misleading?</p>
+</section><section><h2 id="references">References</h2>
+<p>GeoJSON, intersection, and containment</p>
+<p><strong>Every reported result needs a precise spatial
+meaning.</strong></p>
+</section></div></div><script src="slide-assets/reveal.js"></script><script>Reveal.initialize({width:1280,height:720,margin:0.05,center:true,hash:true,slideNumber:true,transition:"none"});</script></body></html>

@@ -1,0 +1,225 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>slides-18-01-geometry-and-queries</title><link rel="stylesheet" href="slide-assets/reveal.css"><link rel="stylesheet" href="slide-assets/slides.css"></head><body><div class="reveal"><div class="slides"><section><h1 id="geospatial-queries">Geospatial Queries</h1>
+<p>Lecture 1: Geometry, indexes, and nearby places</p>
+<hr>
+<p>Gregory S. DeLozier, PhD</p>
+</section><section><h2 id="questions-about-location">Questions About Location</h2>
+<p>Which places lie within one kilometer?</p>
+<p>Which places lie inside this region?</p>
+<p>Which service zones contain this point?</p>
+<p><strong>Each question needs geometry and a spatial
+relationship.</strong></p>
+</section><section><h2 id="a-place-has-a-geometry">A Place Has a Geometry</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;Times Square&quot;</span><span class="fu">,</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;location&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;type&quot;</span><span class="fu">:</span> <span class="st">&quot;Point&quot;</span><span class="fu">,</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;coordinates&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="fl">-73.9855</span><span class="ot">,</span> <span class="fl">40.7580</span><span class="ot">]</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p><strong>GeoJSON uses longitude, then latitude.</strong></p>
+</section><section><h2 id="valid-numbers-can-describe-the-wrong-place">Valid Numbers Can
+Describe the Wrong Place</h2>
+<table>
+<thead>
+<tr>
+<th>Coordinates</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[-73.9855, 40.7580]</code></td>
+<td>Intended New York location</td>
+</tr>
+<tr>
+<td><code>[40.7580, -73.9855]</code></td>
+<td>A different location, still in range</td>
+</tr>
+</tbody>
+</table>
+<p><strong>A known point on a map checks meaning as well as
+structure.</strong></p>
+</section><section><h2 id="a-polygon-contains-rings">A Polygon Contains Rings</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>study_area <span class="op">=</span> {</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;type&quot;</span>: <span class="st">&quot;Polygon&quot;</span>,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;coordinates&quot;</span>: [[</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>        [<span class="op">-</span><span class="fl">74.025</span>, <span class="fl">40.700</span>], [<span class="op">-</span><span class="fl">73.925</span>, <span class="fl">40.700</span>],</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>        [<span class="op">-</span><span class="fl">73.925</span>, <span class="fl">40.880</span>], [<span class="op">-</span><span class="fl">74.025</span>, <span class="fl">40.880</span>],</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>        [<span class="op">-</span><span class="fl">74.025</span>, <span class="fl">40.700</span>]</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    ]]</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<p><strong>The final position repeats the first.</strong></p>
+</section><section><h2 id="the-study-region">The Study Region</h2>
+<p><img src="slide-assets/study-region.svg"
+alt="Teaching region with an interior point and an exterior point" /></p>
+</section><section><h2 id="demo-setup">Demo Setup</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> chapter-18-geospatial/code</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> <span class="at">-m</span> venv .venv</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="bu">source</span> .venv/bin/activate</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pip install <span class="at">-r</span> requirements.txt</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> load_geo_data.py</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> load_zones.py</span></code></pre></div>
+<p><strong>The loaders replace the demonstration
+collections.</strong></p>
+</section><section><h2 id="a-successful-connection">A Successful Connection</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pymongo <span class="im">import</span> MongoClient</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>client <span class="op">=</span> MongoClient(</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    os.environ.get(<span class="st">&quot;MONGODB_URI&quot;</span>, <span class="st">&quot;mongodb://localhost:27017&quot;</span>),</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    serverSelectionTimeoutMS<span class="op">=</span><span class="dv">5000</span>)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>client.admin.command(<span class="st">&quot;ping&quot;</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>db <span class="op">=</span> client.geospatial_demo</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>places, zones <span class="op">=</span> db.places, db.zones</span></code></pre></div>
+</section><section><h2 id="the-index-follows-the-geometry-field">The Index Follows the
+Geometry Field</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>places.create_index([(<span class="st">&quot;location&quot;</span>, <span class="st">&quot;2dsphere&quot;</span>)])</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>zones.create_index([(<span class="st">&quot;area&quot;</span>, <span class="st">&quot;2dsphere&quot;</span>)])</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Stored value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>location</code></td>
+<td>A place’s point</td>
+</tr>
+<tr>
+<td><code>area</code></td>
+<td>A zone’s polygon</td>
+</tr>
+</tbody>
+</table>
+</section><section><h2 id="operators-ask-different-questions">Operators Ask Different
+Questions</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Operator</th>
+<th>Question</th>
+<th>Spatial index</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$near</code></td>
+<td>Which points are nearby?</td>
+<td>Required</td>
+</tr>
+<tr>
+<td><code>$geoWithin</code></td>
+<td>Which geometries lie inside this area?</td>
+<td>Useful</td>
+</tr>
+<tr>
+<td><code>$geoIntersects</code></td>
+<td>Which geometries intersect this geometry?</td>
+<td>Useful</td>
+</tr>
+</tbody>
+</table>
+<p><strong>These examples use GeoJSON and
+<code>2dsphere</code>.</strong></p>
+</section><section><h2 id="nearby-places">Nearby Places</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>origin <span class="op">=</span> {<span class="st">&quot;type&quot;</span>: <span class="st">&quot;Point&quot;</span>,</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>          <span class="st">&quot;coordinates&quot;</span>: [<span class="op">-</span><span class="fl">73.9855</span>, <span class="fl">40.7580</span>]}</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>query <span class="op">=</span> {<span class="st">&quot;location&quot;</span>: {<span class="st">&quot;$near&quot;</span>: {</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;$geometry&quot;</span>: origin,</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;$maxDistance&quot;</span>: <span class="dv">1000</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>}}}</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> place <span class="kw">in</span> places.find(query):</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(place[<span class="st">&quot;name&quot;</span>])</span></code></pre></div>
+<p><strong>GeoJSON distance is in meters. Results are nearest
+first.</strong></p>
+</section><section><h2 id="radius-and-result-limit">Radius and Result Limit</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> place <span class="kw">in</span> places.find(query).limit(<span class="dv">5</span>):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(place[<span class="st">&quot;name&quot;</span>])</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Restriction</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$maxDistance: 1000</code></td>
+<td>Only points within 1 km</td>
+</tr>
+<tr>
+<td><code>.limit(5)</code></td>
+<td>At most five matching documents</td>
+</tr>
+</tbody>
+</table>
+</section><section><h2 id="points-inside-the-region">Points Inside the Region</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>query <span class="op">=</span> {<span class="st">&quot;location&quot;</span>: {<span class="st">&quot;$geoWithin&quot;</span>: {</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;$geometry&quot;</span>: study_area</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>}}}</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> place <span class="kw">in</span> places.find(query).sort(<span class="st">&quot;name&quot;</span>, <span class="dv">1</span>):</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(place[<span class="st">&quot;name&quot;</span>])</span></code></pre></div>
+<p><strong>Stored points, supplied polygon.</strong></p>
+</section><section><h2 id="demo-two-queries-two-meanings">Demo: Two Queries, Two
+Meanings</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> basic_queries.py</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Output group</th>
+<th>Selection</th>
+<th>Ordering</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Near Times Square</td>
+<td>Distance threshold</td>
+<td>Nearest first</td>
+</tr>
+<tr>
+<td>Inside teaching region</td>
+<td>Polygon containment</td>
+<td>Name</td>
+</tr>
+</tbody>
+</table>
+</section><section><h2>Put the Results on a Map</h2>
+<pre><code>python -m streamlit run geospatial_map.py --server.address 0.0.0.0</code></pre>
+<ul><li><strong>Near Times Square:</strong> change the radius in meters. MongoDB runs <code>$near</code>.</li>
+<li><strong>Inside the study region:</strong> MongoDB runs <code>$geoWithin</code>.</li>
+<li>The same <code>st.map</code> draws the returned points. The table shows their order.</li></ul></section>
+<section><h2>Extend the Map</h2>
+<ul><li>Predict what happens when the radius grows from 500 to 2,000 meters.</li>
+<li>Compare the landmarks returned by the radius and polygon queries.</li>
+<li>Add a second search center and rerun the radius query.</li><li>Switch to Ohio city points and the supplied Franklin County boundary. Does Columbus appear?</li></ul></section>
+<section><h2 id="exercise-change-the-request">Exercise: Change the Request</h2>
+<p>Return at most three places within two kilometers.</p>
+<p>Then return the places inside a smaller study polygon.</p>
+<p><strong>Explain which change affects selection and which affects
+count.</strong></p>
+</section><section><h2 id="proximity-has-limits">Proximity Has Limits</h2>
+<p>A nearby place across a river may require a long drive.</p>
+<p>A point on a boundary needs a tested application policy.</p>
+<p><strong>Geometry supplies evidence. The application defines the
+decision.</strong></p>
+</section><section><h2 id="references-and-next-meeting">References and Next Meeting</h2>
+<p>GeoJSON and MongoDB spatial query documentation</p>
+<p><strong>Next: one point can belong to several regions.</strong></p>
+</section></div></div><script src="slide-assets/reveal.js"></script><script>Reveal.initialize({width:1280,height:720,margin:0.05,center:true,hash:true,slideNumber:true,transition:"none"});</script></body></html>

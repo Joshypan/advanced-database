@@ -1,0 +1,355 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chapter 18: Geospatial Queries</title><style>body{max-width:920px;margin:36px auto;padding:0 24px;font:18px/1.5 Georgia,serif;color:#1e2b34}pre{background:#edf0f2;padding:18px;overflow:auto;font:14px/1.4 monospace}a{color:#285b76;overflow-wrap:anywhere}h2 span a{display:none}</style><body id="top"><main><nav><a href="../index.html">Course homepage</a><p><a href="code/run-map.html">Start MongoDB, load the data, and open the map</a> · <a href="chapter-18-code.zip">Download the chapter code</a> · <a href="slides/slides-18-01-geometry-and-queries.html">Lecture 1 slides</a> · <a href="slides/slides-18-02-zones-and-analysis.html">Lecture 2 slides</a></p></nav>
+<h1 id="label-Chapter+18-3A+Geospatial+Queries">Chapter 18: Geospatial Queries<span><a href="#label-Chapter+18-3A+Geospatial+Queries">&para;</a> <a href="#top">&uarr;</a></span></h1>
+
+<blockquote>
+<p>Working draft, October 31, 2026. Live MongoDB verification remains pending. The server could not start in the authoring environment (Operation not permitted).</p>
+</blockquote>
+
+<h2 id="label-When+location+becomes+part+of+a+query">When location becomes part of a query<span><a href="#label-When+location+becomes+part+of+a+query">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>The database operations in earlier chapters answered questions about values and relationships. Which pets belong to an owner? Which movie titles match a search? What is the average rating for a group of films?</p>
+
+<p>Now consider three questions:</p>
+<ul><li>
+<p>Which places are nearest to a given location?</p>
+</li><li>
+<p>Which places lie inside a selected area?</p>
+</li><li>
+<p>Which service areas contain a given location?</p>
+</li></ul>
+
+<p>These questions require more than comparing a city name or sorting a latitude column. We need a representation of geometry, operations on that geometry, and an index that supports those operations.</p>
+
+<p>The examples in this chapter start with the existing New York landmark and zone data. We then connect the same operations to the Ohio city and county datasets in the course repository. The central idea is to let the database evaluate spatial relationships while the application decides what those relationships mean.</p>
+
+<h2 id="label-Representing+a+location">Representing a location<span><a href="#label-Representing+a+location">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>A place document combines ordinary application data with a GeoJSON geometry:</p>
+
+<pre class="ruby">{
+  <span class="ruby-value">&quot;name&quot;:</span> <span class="ruby-string">&quot;Times Square&quot;</span>,
+  <span class="ruby-value">&quot;location&quot;:</span> {
+    <span class="ruby-value">&quot;type&quot;:</span> <span class="ruby-string">&quot;Point&quot;</span>,
+    <span class="ruby-value">&quot;coordinates&quot;:</span> [<span class="ruby-value">-73.9855</span>, <span class="ruby-value">40.7580</span>]
+  }
+}
+</pre>
+
+<p>The outer document describes a place. The embedded <code>location</code> object describes its geometry. GeoJSON coordinates use <strong>longitude, then latitude</strong>. MongoDB evaluates these geographic geometries on a sphere using the WGS84 reference system. [1]</p>
+
+<p>This ordering matters even when both numbers are within their permitted ranges. Reversing the coordinates above produces a different valid-looking location. A range check alone cannot establish that the point represents the intended place.</p>
+
+<p>Keep a known reference point in the dataset and check it on a map. This is a useful example of the difference between validating structure and validating meaning.</p>
+
+<p>A polygon represents an area:</p>
+
+<pre class="ruby"><span class="ruby-identifier">study_area</span> = {
+    <span class="ruby-value">&quot;type&quot;:</span> <span class="ruby-string">&quot;Polygon&quot;</span>,
+    <span class="ruby-value">&quot;coordinates&quot;:</span> [[
+        [<span class="ruby-value">-74.025</span>, <span class="ruby-value">40.700</span>],
+        [<span class="ruby-value">-73.925</span>, <span class="ruby-value">40.700</span>],
+        [<span class="ruby-value">-73.925</span>, <span class="ruby-value">40.880</span>],
+        [<span class="ruby-value">-74.025</span>, <span class="ruby-value">40.880</span>],
+        [<span class="ruby-value">-74.025</span>, <span class="ruby-value">40.700</span>]
+    ]]
+}
+</pre>
+
+<p>The coordinates contain a list of rings. This polygon has one exterior ring. A ring must close by repeating its first coordinate; it needs at least four coordinate positions, including that repeated position. A simple exterior ring must not cross itself. Additional rings can represent holes. [2]</p>
+
+<p>The example is a teaching region, not an authoritative Manhattan boundary. A name attached to a polygon does not establish the accuracy of its geometry.</p>
+
+<h2 id="label-Running+the+examples">Running the examples<span><a href="#label-Running+the+examples">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>Use a real MongoDB server, either local or hosted on Atlas. Do not assume that a lightweight MongoDB-compatible library implements these spatial operations.</p>
+
+<p>From <code>chapter-18-geospatial/code/</code>, create an environment and install PyMongo:</p>
+
+<pre>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install pymongo</pre>
+
+<p>On Windows PowerShell, activate with <code>.venv\Scripts\Activate.ps1</code>.</p>
+
+<p>The demonstration scripts default to a local server and accept a connection string through <code>MONGODB_URI</code>. For an authenticated local server or Atlas, set that environment variable. An explicit connection can be written as:</p>
+
+<pre class="ruby"><span class="ruby-identifier">import</span> <span class="ruby-identifier">os</span>
+<span class="ruby-identifier">from</span> <span class="ruby-identifier">pymongo</span> <span class="ruby-identifier">import</span> <span class="ruby-constant">MongoClient</span>
+
+<span class="ruby-identifier">client</span> = <span class="ruby-constant">MongoClient</span>(
+    <span class="ruby-identifier">os</span>.<span class="ruby-identifier">environ</span>[<span class="ruby-string">&quot;MONGODB_URI&quot;</span>],
+    <span class="ruby-identifier">serverSelectionTimeoutMS</span>=<span class="ruby-value">5000</span>
+)
+<span class="ruby-identifier">client</span>.<span class="ruby-identifier">admin</span>.<span class="ruby-identifier">command</span>(<span class="ruby-string">&quot;ping&quot;</span>)
+<span class="ruby-identifier">db</span> = <span class="ruby-identifier">client</span>.<span class="ruby-identifier">geospatial_demo</span>
+<span class="ruby-identifier">places</span> = <span class="ruby-identifier">db</span>.<span class="ruby-identifier">places</span>
+<span class="ruby-identifier">zones</span> = <span class="ruby-identifier">db</span>.<span class="ruby-identifier">zones</span>
+</pre>
+
+<p>Define <code>MONGODB_URI</code> in your shell before running this explicit version. Keep credentials out of source files.</p>
+
+<p>The existing loaders drop and recreate the <code>places</code> and <code>zones</code> collections in <code>geospatial_demo</code>. Run them only against a disposable demonstration database:</p>
+
+<pre class="ruby"><span class="ruby-identifier">python</span> <span class="ruby-identifier">load_geo_data</span>.<span class="ruby-identifier">py</span>
+<span class="ruby-identifier">python</span> <span class="ruby-identifier">load_zones</span>.<span class="ruby-identifier">py</span>
+</pre>
+
+<p>Run these commands from the code directory because the point loader opens <code>geo_locations.json</code> using a relative path.</p>
+
+<h2 id="label-Indexing+geometry">Indexing geometry<span><a href="#label-Indexing+geometry">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>The loaders create indexes on the fields that contain geometry:</p>
+
+<pre>places.create_index([(&quot;location&quot;, &quot;2dsphere&quot;)])
+zones.create_index([(&quot;area&quot;, &quot;2dsphere&quot;)])</pre>
+
+<p>The index belongs on <code>location</code>, not on <code>name</code>, and on <code>area</code>, not on <code>zone</code>. A conventional index on a label cannot answer a geometric question.</p>
+
+<p>A <code>2dsphere</code> index supports geographic queries over spherical geometry. It omits documents whose indexed field is missing, null, or an empty array; therefore, a successful index build does not establish that every document has a usable location. [3]</p>
+
+<p>Different operators have different requirements. The GeoJSON form of <code>$near</code> requires a <code>2dsphere</code> index. <code>$geoWithin</code> and <code>$geoIntersects</code> can operate without a spatial index, although an appropriate index can improve performance. [4, 5, 6]</p>
+
+<p>This distinction connects to the optimization chapter: an index can be required by an operation, useful to its performance, or irrelevant to its query shape. “Always faster” is not a substitute for examining the actual query.</p>
+
+<h2 id="label-Finding+nearby+places">Finding nearby places<span><a href="#label-Finding+nearby+places">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>After loading the sample points, run this in a Python session with <code>places</code> connected as above:</p>
+
+<pre>origin = {
+    &quot;type&quot;: &quot;Point&quot;,
+    &quot;coordinates&quot;: [-73.9855, 40.7580]
+}
+
+query = {
+    &quot;location&quot;: {
+        &quot;$near&quot;: {
+            &quot;$geometry&quot;: origin,
+            &quot;$maxDistance&quot;: 1000
+        }
+    }
+}
+
+for place in places.find(query).limit(5):
+    print(place[&quot;name&quot;])</pre>
+
+<p>This query selects nearby documents and returns them from nearest to farthest. For this GeoJSON form, <code>$maxDistance</code> is measured in meters. The limit requests at most five results. [4]</p>
+
+<p>Think about the two restrictions separately. A distance threshold defines the search area; a result limit bounds the number returned. “The five nearest places” and “all places within one kilometer” are different application requests.</p>
+
+<p>The ordinary <code>find</code> result does not automatically include a computed distance field. If an application needs displayed distances, MongoDB also provides the <code>$geoNear</code> aggregation stage; that is an extension beyond the basic query here.</p>
+
+<p>A geographic distance is also different from a journey. Nearby across a river may mean a long drive to a bridge. A store locator can use proximity to select candidates and a routing service to estimate travel time.</p>
+
+<h2 id="label-Finding+points+inside+an+area">Finding points inside an area<span><a href="#label-Finding+points+inside+an+area">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>Use a GeoJSON polygon with <code>$geoWithin</code>:</p>
+
+<pre>query = {
+    &quot;location&quot;: {
+        &quot;$geoWithin&quot;: {
+            &quot;$geometry&quot;: study_area
+        }
+    }
+}
+
+for place in places.find(query).sort(&quot;name&quot;, 1):
+    print(place[&quot;name&quot;])</pre>
+
+<p>This asks whether the stored geometry lies entirely within the query area. The operator does not provide a distance ordering; the explicit sort above orders the selected names. [5]</p>
+
+<p>Notice the direction of the question. We store point geometries and supply an area. The next section stores areas and supplies a point.</p>
+
+<p>The revised <code>basic_queries.py</code> uses the same GeoJSON polygon approach. It replaces the earlier legacy planar box example so the running code and chapter use a consistent representation.</p>
+
+<h2 id="label-Put+the+query+results+on+a+map">Put the query results on a map<span><a href="#label-Put+the+query+results+on+a+map">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>For the complete Codespaces sequence, see <a href="code/run-map.html">Start MongoDB, load the data, and open the map</a>.</p>
+
+<p>Use the same landmark collection and teaching polygon as the command-line examples. From the chapter&#39;s <code>code/</code> directory, install the requirements, run <code>python load_geo_data.py</code> against a disposable teaching database, and start the app:</p>
+
+<pre>python -m streamlit run geospatial_map.py --server.address 0.0.0.0</pre>
+
+<p>Open Streamlit&#39;s port 8501 in Codespaces. Choose <strong>Near Times Square</strong> and change the radius in meters. Streamlit reruns the script, so the new radius goes to MongoDB as <code>$maxDistance</code>. Choose <strong>Inside the study region</strong> and MongoDB instead uses <code>$geoWithin</code>. The map only draws the returned landmarks. It does not decide which points qualify or draw the search boundary.</p>
+
+<p>MongoDB gives us <code>[longitude, latitude]</code>. The app unpacks the pair in that order and passes the map columns by name. Use the table to see the order: nearest first for the radius, alphabetical for this region query. If the query returns nothing, the app reports zero matches.</p>
+
+<h2 id="label-Finding+the+zones+for+a+point">Finding the zones for a point<span><a href="#label-Finding+the+zones+for+a+point">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>Now query the polygon collection:</p>
+
+<pre>def matching_zones(zones, longitude, latitude):
+    point = {
+        &quot;type&quot;: &quot;Point&quot;,
+        &quot;coordinates&quot;: [longitude, latitude]
+    }
+    query = {
+        &quot;area&quot;: {
+            &quot;$geoIntersects&quot;: {
+                &quot;$geometry&quot;: point
+            }
+        }
+    }
+    return list(zones.find(query).sort(&quot;zone&quot;, 1))
+
+for zone in matching_zones(zones, -73.98, 40.76):
+    print(zone[&quot;zone&quot;])</pre>
+
+<p>The operator tests intersection between the stored geometry and the supplied geometry. Here the stored geometry is a polygon and the supplied geometry is a point. [6]</p>
+
+<p>The revised <code>geofence.py</code> returns every matching zone through <code>in_zones</code>. Its compatibility helper <code>in_zone</code> raises an error for multiple matches rather than pretending the result is unique. A single result from <code>find_one</code> would not establish uniqueness.</p>
+
+<p>In our sample data, the Uptown and Downtown regions overlap the larger Manhattan rectangle. These are deliberately simple teaching shapes. Decide what the application requires:</p>
+<ul><li>
+<p>Report all matching regions.</p>
+</li><li>
+<p>Choose a region using an explicit priority.</p>
+</li><li>
+<p>Require a mutually exclusive set of regions and validate that assumption.</p>
+</li></ul>
+
+<p>Returning the first result and calling it the unique answer hides a business rule inside database retrieval behavior.</p>
+
+<p>A geofence query answers a question about the current location. Detecting an entrance or exit requires comparing membership at different times. For example, an application can record the previous set of matching zones and compare it with the new set. A single query does not itself implement continuous monitoring.</p>
+
+<p>For locations on edges or very close to boundaries, test the server&#39;s behavior with representative geometries and define the application&#39;s policy. Coordinate precision and location measurement uncertainty also matter when the application turns a geometric result into an operational decision.</p>
+
+<h2 id="label-Relating+two+spatial+datasets">Relating two spatial datasets<span><a href="#label-Relating+two+spatial+datasets">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>The revised <code>zone_analysis.py</code> classifies places into all matching zones and reports unmatched places separately. It replaces the earlier nested loop that stopped after the first match, which discarded valid memberships in overlapping zones.</p>
+
+<p>For a report that preserves every membership, query the indexed zones once per place:</p>
+
+<pre>from collections import defaultdict
+
+members = defaultdict(list)
+unassigned = []
+
+for place in places.find():
+    matches = list(zones.find({
+        &quot;area&quot;: {
+            &quot;$geoIntersects&quot;: {
+                &quot;$geometry&quot;: place[&quot;location&quot;]
+            }
+        }
+    }))
+    if not matches:
+        unassigned.append(place[&quot;name&quot;])
+    for zone in matches:
+        members[zone[&quot;zone&quot;]].append(place[&quot;name&quot;])
+
+for zone_name in sorted(members):
+    print(zone_name, sorted(members[zone_name]))
+print(&quot;Unassigned:&quot;, sorted(unassigned))</pre>
+
+<p>This is a spatial join expressed through application code. The relationship is determined by geometry rather than by matching identifiers.</p>
+
+<p>The code still makes one zone query per place. That is easy to follow for the classroom dataset, but the number of database requests grows with the number of places. When evaluating a larger design, measure request count as well as query execution time. An index does not eliminate network round trips.</p>
+
+<p>Also notice the reporting consequence of overlapping areas: the sum of the group sizes may exceed the number of distinct places. Whether that is a bug depends on the report&#39;s intended meaning.</p>
+
+<h2 id="label-Extending+the+example+to+Ohio">Extending the example to Ohio<span><a href="#label-Extending+the+example+to+Ohio">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>The <code>fall-2024-gis-operations/</code> folder includes city points, county boundary files, and notebooks for loading and querying them.</p>
+
+<p>The city GeoJSON file is a <code>FeatureCollection</code>. Each feature separates its geometry from its descriptive properties. To store one feature per document:</p>
+
+<pre>import json
+from pathlib import Path
+
+source = Path(&quot;fall-2024-gis-operations&quot;)
+with (source / &quot;ohio-100-largest-cities.geojson&quot;).open() as stream:
+    city_data = json.load(stream)
+
+# Dedicated scratch collection; replaces its previous contents.
+cities = db.chapter16_cities
+cities.drop()
+cities.insert_many(city_data[&quot;features&quot;])
+cities.create_index([(&quot;geometry&quot;, &quot;2dsphere&quot;)])</pre>
+
+<p>The index path is now <code>geometry</code>, because that is where these documents store their points. The city label is under <code>properties.City</code>.</p>
+
+<p>Before loading a county file, inspect its outer structure. If it is a FeatureCollection, iterate over its features; if it is a Feature, use that feature&#39;s geometry. Preserve Polygon or MultiPolygon geometry rather than replacing a real county boundary with its bounding rectangle.</p>
+
+<p>After extracting a county geometry as <code>county_geometry</code>, query:</p>
+
+<pre>for city in cities.find({
+    &quot;geometry&quot;: {
+        &quot;$geoWithin&quot;: {
+            &quot;$geometry&quot;: county_geometry
+        }
+    }
+}).sort(&quot;properties.City&quot;, 1):
+    print(city[&quot;properties&quot;][&quot;City&quot;])</pre>
+
+<p>This classifies each city&#39;s representative point. It does not establish that the entire municipal boundary lies inside the county. A point representation cannot answer a question about the full area of a city.</p>
+
+<p>Treat the bundled population, income, and home-price properties as historical teaching data. Their presence does not establish a current date, a common source, or suitability for a present-day statistical comparison.</p>
+
+<h2 id="label-Exercises">Exercises<span><a href="#label-Exercises">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<ol><li>
+<p>Explain why an index on a place&#39;s name cannot replace an index on its geometry.</p>
+</li><li>
+<p>Change the proximity query to return at most three places within two kilometers. Explain how its two restrictions interact.</p>
+</li><li>
+<p>Construct a polygon for a small study region. Check its coordinate order, closure, and intended location.</p>
+</li><li>
+<p>Find a point matching both the Manhattan and Uptown sample zones. Compare <code>find_one</code> with returning all matches.</p>
+</li><li>
+<p>Modify the grouping example to report distinct places, total memberships, and unassigned places separately.</p>
+</li><li>
+<p>Load the Ohio city features and classify their representative points using a county boundary. State precisely what the result does and does not establish.</p>
+</li><li>
+<p>Design an entrance/exit detector. What state must it retain between location updates?</p>
+</li><li>
+<p>Explain why a nearest-place query cannot by itself promise the shortest driving time.</p>
+</li></ol>
+
+<h3 id="label-Extend+the+mapping+demo">Extend the mapping demo<span><a href="#label-Extend+the+mapping+demo">&para;</a> <a href="#top">&uarr;</a></span></h3>
+<ol><li>
+<p><strong>Change the radius.</strong> Predict which of 500 and 2,000 meters will show more matches. Run both and explain why the larger radius cannot remove an existing match. Find a radius that gives zero matches, or explain why the supplied data prevents it.</p>
+</li><li>
+<p><strong>Compare the two questions.</strong> Find a landmark returned by the polygon but not by the 1,000-meter search. Change the app to show the names common to both queries and the names that appear in only one result.</p>
+</li><li>
+<p><strong>Pick a second center.</strong> Add a dropdown for Times Square and another landmark from the data. Make MongoDB recalculate which places are nearby. Before running it, predict one point that may enter or leave the result.</p>
+</li><li>
+<p><strong>Use an Ohio county boundary.</strong> Start with <code>Franklin_County_Boundary.geojson</code> and the Ohio city points from the Ohio section above. Load the points into the chapter&#39;s scratch city collection, then use the county feature&#39;s geometry in the same <code>$geoWithin</code> query. Reuse <code>st.map</code> with named latitude and longitude columns. Check for Columbus, then swap in <code>Cuyahoga_County_Boundary.geojson</code> and predict what happens to Columbus and Cleveland. The files are supplied teaching boundaries, not a legal boundary reference. A matching city point does not mean the whole city lies within the county.</p>
+</li><li>
+<p><strong>Optional:</strong> Draw the county boundary as a separate map layer. Verify that adding the outline does not change which records MongoDB returns.</p>
+</li></ol>
+
+<h2 id="label-Discussion+answers">Discussion answers<span><a href="#label-Discussion+answers">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<ol><li>
+<p>Names support label comparisons; geometry supports spatial relationships.</p>
+</li><li>
+<p>Use <code>$maxDistance: 2000</code> and <code>.limit(3)</code>. Fewer than three places may satisfy the distance condition.</p>
+</li><li>
+<p>A correct answer verifies meaning as well as valid numeric ranges.</p>
+</li><li>
+<p>A point well inside the overlapping rectangles, such as longitude -73.97 and latitude 40.85, is a useful candidate to verify on the live server. One match does not prove uniqueness.</p>
+</li><li>
+<p>Count distinct identifiers separately from memberships; preserve the no-match case.</p>
+</li><li>
+<p>The result concerns representative city points, not complete city boundaries or all municipalities.</p>
+</li><li>
+<p>Retain earlier membership and compare with current membership; define how repeated or uncertain measurements are handled.</p>
+</li><li>
+<p>Geographic proximity does not include the road network, crossings, traffic, or travel mode.</p>
+</li></ol>
+
+<h2 id="label-References">References<span><a href="#label-References">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>Technical descriptions were checked against MongoDB&#39;s official documentation on October 31, 2026. Live examples and boundary cases still require verification before this draft is marked complete.</p>
+<ol><li>
+<p><a href="https://www.mongodb.com/docs/manual/geospatial-queries/">Geospatial queries</a></p>
+</li><li>
+<p><a href="https://www.mongodb.com/docs/manual/reference/geojson/">GeoJSON objects</a></p>
+</li><li>
+<p><a href="https://www.mongodb.com/docs/manual/core/indexes/index-types/geospatial/2dsphere/">2dsphere indexes</a></p>
+</li><li>
+<p><a href="https://www.mongodb.com/docs/manual/reference/operator/query/near/">$near</a></p>
+</li><li>
+<p><a href="https://www.mongodb.com/docs/manual/reference/operator/query/geoWithin/">$geoWithin</a></p>
+</li><li>
+<p><a href="https://www.mongodb.com/docs/manual/reference/operator/query/geoIntersects/">$geoIntersects</a></p>
+</li></ol>
+</main></body></html>

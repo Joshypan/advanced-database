@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Start MongoDB, load the data, and open the map</title><style>body{max-width:920px;margin:36px auto;padding:0 24px;font:18px/1.5 Georgia,serif;color:#1e2b34}pre{background:#edf0f2;padding:18px;overflow:auto;font:14px/1.4 monospace}a{color:#285b76;overflow-wrap:anywhere}h2 span a{display:none}</style><body id="top"><main><nav><a href="../index.html">Chapter 18</a></nav>
+<h1 id="label-Start+MongoDB-2C+load+the+data-2C+and+open+the+map">Start MongoDB, load the data, and open the map<span><a href="#label-Start+MongoDB-2C+load+the+data-2C+and+open+the+map">&para;</a> <a href="#top">&uarr;</a></span></h1>
+
+<p>Start in the root of your Advanced Database Codespace. If you have not done the Chapter 16 setup, follow its install directions first: <a href="https://kentcs.github.io/advanced-database/chapter-16-mongodb-in-codespaces">kentcs.github.io/advanced-database/chapter-16-mongodb-in-codespaces</a>/</p>
+
+<h2 id="label-Terminal+1-3A+start+the+existing+course+server">Terminal 1: start the existing course server<span><a href="#label-Terminal+1-3A+start+the+existing+course+server">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<pre>cd chapter-16-mongodb-in-codespaces/code
+source .venv/bin/activate
+python server.py start</pre>
+
+<p>Check that the server reports port 27117. The course server stays running in the background. Do not start a second MongoDB on that port.</p>
+
+<h2 id="label-Terminal+2-3A+install+the+demo+requirements+and+connect">Terminal 2: install the demo requirements and connect<span><a href="#label-Terminal+2-3A+install+the+demo+requirements+and+connect">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>Start at the repository root in a new terminal:</p>
+
+<pre>cd chapter-18-geospatial/code
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt</pre>
+
+<p>Enter the existing Chapter 16 lab password when prompted. This exports a URI in the current terminal without putting the password in a command or file.</p>
+
+<pre>read -rs -p &#39;siteAdmin password: &#39; MONGO_PW; echo
+export MONGO_PW
+PW=$(python -c &#39;import os, urllib.parse as u; print(u.quote_plus(os.environ[&quot;MONGO_PW&quot;]))&#39;)
+export MONGODB_URI=&quot;mongodb://siteAdmin:${PW}@127.0.0.1:27117/?authSource=admin&amp;directConnection=true&quot;
+unset MONGO_PW PW</pre>
+
+<h2 id="label-Load+the+landmarks+and+start+Streamlit">Load the landmarks and start Streamlit<span><a href="#label-Load+the+landmarks+and+start+Streamlit">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<pre>python load_geo_data.py
+python -m streamlit run geospatial_map.py --server.address 0.0.0.0</pre>
+
+<p>Wait for “Inserted and indexed locations.” The loader replaces only the <code>places</code> collection in the disposable <code>geospatial_demo</code> database. It reads <code>geo_locations.json</code> and builds a <code>2dsphere</code> index. The IMDb collections are not involved.</p>
+
+<p>In Codespaces, open <strong>Ports</strong>, then open port <strong>8501</strong> in your browser. Start with <strong>Near Times Square</strong> at <strong>1,000 meters</strong>, try <strong>2,000 meters</strong>, then switch to <strong>Inside the study region</strong>.</p>
+
+<p>If you are using your own already-running local MongoDB on port 27017 without authentication, skip the password block. The app and loader use <code>mongodb://localhost:27017</code> by default. Keep an unauthenticated teaching server bound to localhost. If using a different server, set <code>MONGODB_URI</code> in Terminal 2 before loading the data.</p>
+
+<h2 id="label-Forgot+the+Chapter+16+password-3F">Forgot the Chapter 16 password?<span><a href="#label-Forgot+the+Chapter+16+password-3F">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>For this exercise, leave the Chapter 16 server and its data alone. If <code>mongod</code> is already installed, run a separate demo server in Terminal 1 and leave it running:</p>
+
+<pre>demo_data=$(mktemp -d)
+mongod --bind_ip 127.0.0.1 --port 27118 --dbpath &quot;$demo_data&quot;</pre>
+
+<p>In Terminal 2, from the Chapter 18 code folder with the virtual environment active, replace the password block with:</p>
+
+<pre>export MONGODB_URI=&#39;mongodb://127.0.0.1:27118/?directConnection=true&#39;
+python load_geo_data.py
+python -m streamlit run geospatial_map.py --server.address 0.0.0.0</pre>
+
+<p>Forward only Streamlit&#39;s port 8501. Do not forward the unauthenticated MongoDB port. Stop the temporary server with Control-C when finished. This does not recover or change the old password.</p>
+</main></body></html>

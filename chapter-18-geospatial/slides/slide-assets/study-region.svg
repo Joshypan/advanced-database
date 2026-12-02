@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="420" viewBox="0 0 1000 420" role="img" aria-labelledby="title desc">
+<title id="title">Study polygon and two points</title>
+<desc id="desc">Longitude increases right and latitude increases upward. The rectangle spans longitude -74.025 to -73.925 and latitude 40.700 to 40.880. Point A at -73.97,40.85 is inside. Point B at -73.90,40.79 is outside. Schematic coordinate plot.</desc>
+<rect width="1000" height="420" fill="#fcfbf8"/>
+<g font-family="Georgia,serif" font-size="23" fill="#172d38">
+<path d="M125 345H910M125 345V30" fill="none" stroke="#172d38" stroke-width="2"/>
+<rect x="210" y="60" width="500" height="270" fill="#dfebef" stroke="#28607a" stroke-width="3"/>
+<text x="390" y="215">Teaching region</text>
+<circle cx="485" cy="105" r="8" fill="#28607a"/><text x="505" y="103">A: inside</text>
+<circle cx="835" cy="195" r="8" fill="#a1492f"/><text x="755" y="235">B: outside</text>
+<text x="110" y="325" text-anchor="end">40.700</text><text x="110" y="60" text-anchor="end">40.880</text>
+<text x="180" y="378">-74.025</text><text x="670" y="378">-73.925</text>
+<text x="630" y="410">Longitude increases east</text>
+<text x="20" y="22">Latitude</text>
+</g></svg>

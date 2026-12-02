@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="420" viewBox="0 0 1000 420" role="img" aria-labelledby="title desc">
+<title id="title">One point matches two zones</title>
+<desc id="desc">The Manhattan teaching rectangle contains the Uptown teaching rectangle, sharing its northern edge. The point at longitude -73.97 latitude 40.85 is inside both. This schematic uses the example coordinates, not authoritative boundaries.</desc>
+<rect width="1000" height="420" fill="#fcfbf8"/>
+<g font-family="Georgia,serif" font-size="25" fill="#172d38">
+<rect x="170" y="35" width="550" height="325" fill="#dfebef" stroke="#28607a" stroke-width="3"/>
+<rect x="307.5" y="35" width="330" height="108.33" fill="#c7dbc4" stroke="#50724b" stroke-width="3"/>
+<text x="185" y="300">Manhattan teaching rectangle</text>
+<text x="325" y="68">Uptown</text>
+<circle cx="472.5" cy="89.17" r="8" fill="#172d38"/>
+<path d="M485 90H740" stroke="#172d38" stroke-width="2"/>
+<text x="750" y="92">[-73.97, 40.85]</text>
+<text x="750" y="132">Two memberships</text>
+<text x="170" y="400">Schematic coordinate plot. The rectangles are teaching shapes.</text>
+</g></svg>

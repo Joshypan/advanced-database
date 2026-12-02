@@ -14,3 +14,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+#export MONGODB_URI='mongodb+srv://user:alphabet123@cluster0.obyywtw.mongodb.net/'

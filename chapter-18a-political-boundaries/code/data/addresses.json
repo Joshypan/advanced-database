@@ -1,0 +1,97 @@
+[
+  {
+    "_id": "ellet",
+    "name": "Ellet Community Center",
+    "street": "2449 Wedgewood Dr",
+    "mailingCity": "Akron",
+    "state": "OH",
+    "zip": "44312",
+    "reportedJurisdiction": "Akron",
+    "reportedCounty": "Summit",
+    "source": "https://www.akronohio.gov/departments/recreation_parks/ellet_community_center.php",
+    "pointSource": "Summit County GIS address point",
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        -81.44171610588653,
+        41.04987338341548
+      ]
+    }
+  },
+  {
+    "_id": "springfield",
+    "name": "Springfield Township Hall",
+    "street": "2459 Canfield Rd",
+    "mailingCity": "Akron",
+    "state": "OH",
+    "zip": "44312",
+    "reportedJurisdiction": "Springfield Township",
+    "reportedCounty": "Summit",
+    "source": "https://springfieldtownship.us/m/directory/department?did=8",
+    "pointSource": "Summit County GIS address point",
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        -81.44075924113028,
+        41.03420977014977
+      ]
+    }
+  },
+  {
+    "_id": "kent-city-hall",
+    "name": "Kent City Hall",
+    "street": "319 S Water St",
+    "mailingCity": "Kent",
+    "state": "OH",
+    "zip": "44240",
+    "reportedJurisdiction": "Kent",
+    "reportedCounty": "Portage",
+    "source": "https://www.kentohio.gov/our-government/council-mayor-and-city-manager/",
+    "pointSource": "Census Geocoder street-range estimate",
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        -81.358134437317,
+        41.151024979263
+      ]
+    }
+  },
+  {
+    "_id": "brimfield",
+    "name": "Brimfield Community Center",
+    "street": "4538 Edson Rd",
+    "mailingCity": "Kent",
+    "state": "OH",
+    "zip": "44240",
+    "reportedJurisdiction": "Brimfield Township",
+    "reportedCounty": "Portage",
+    "source": "https://brimfieldohio.gov/facilities/",
+    "pointSource": "Census Geocoder street-range estimate",
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        -81.338656265596,
+        41.113329952164
+      ]
+    }
+  },
+  {
+    "_id": "lions",
+    "name": "Lions Community Park",
+    "street": "4484 Edson Rd",
+    "mailingCity": "Kent",
+    "state": "OH",
+    "zip": "44240",
+    "reportedJurisdiction": "Brimfield Township",
+    "reportedCounty": "Portage",
+    "source": "https://brimfieldohio.gov/facilities/",
+    "pointSource": "Census Geocoder street-range estimate",
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        -81.341300437047,
+        41.111567959175
+      ]
+    }
+  }
+]
